@@ -1,1 +1,86 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chessly — Chess Analyzer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101512;color:#f1f5f2;font-family:Arial,sans-serif}
+header{padding:22px 18px;border-bottom:1px solid #29342d;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:27px;font-weight:800;color:#a6e3b2}
+.logo span{color:white}
+.tag{color:#a6e3b2;font-size:12px;border:1px solid #385440;padding:7px 10px;border-radius:20px}
+main{max-width:760px;margin:35px auto;padding:0 17px}
+h1{font-size:35px;margin-bottom:10px}
+h1 span{color:#a6e3b2}
+.sub{color:#9ba79e;line-height:1.6}
+.panel{background:#19221c;border:1px solid #344238;border-radius:17px;padding:20px;margin-top:25px}
+h2{font-size:19px;margin-top:0}
+textarea{width:100%;height:155px;background:#101712;color:white;border:1px solid #46564a;border-radius:10px;padding:13px;font-size:14px;resize:vertical}
+button,.upload{display:inline-block;background:#a6e3b2;color:#102015;border:0;border-radius:10px;padding:13px 18px;font-weight:bold;font-size:15px;margin-top:13px;cursor:pointer}
+.upload{background:#29382d;color:#d9f4df;border:1px solid #506554;margin-right:7px}
+input[type=file]{display:none}
+#result{display:none}
+.moves{line-height:2;color:#dce8df;overflow-wrap:anywhere}
+.note{font-size:12px;color:#8e9b91;margin-top:18px;line-height:1.5}
+footer{text-align:center;color:#718076;padding:35px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">♟ Chess<span>ly</span></div>
+<div class="tag">CHESS ANALYZER</div>
+</header>
+<main>
+<h1>Understand <span>Every Move.</span></h1>
+<p class="sub">Разбирай свои партии, находи ошибки и становись сильнее с каждым ходом.</p>
+
+<section class="panel">
+<h2>♟ Анализ партии</h2>
+<p class="sub">Загрузи PGN-файл завершённой партии или вставь её текст.</p>
+<label class="upload" for="file">📁 Загрузить PGN</label>
+<input id="file" type="file" accept=".pgn,.txt">
+<textarea id="pgn" placeholder='Вставь сюда PGN партии...
+
+Например:
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'></textarea>
+<button onclick="analyze()">Показать ходы →</button>
+<p class="note">Chessly пока показывает запись партии. Движок Stockfish и оценка качества ходов будут добавлены следующим этапом.</p>
+</section>
+
+<section class="panel" id="result">
+<h2>📋 Ходы партии</h2>
+<div id="moves" class="moves"></div>
+</section>
+</main>
+<footer>CHESSLY © 2026 · PLAY SMARTER</footer>
+<script>
+const file=document.getElementById('file');
+file.addEventListener('change',async()=>{
+if(file.files[0]){
+document.getElementById('pgn').value=await file.files[0].text();
+}
+});
+function analyze(){
+const p=document.getElementById('pgn').value.trim();
+if(!p){alert('Сначала вставь PGN или загрузи файл');return;}
+const clean=p
+.replace(/\[.*?\]\s*/g,'')
+.replace(/\{[^}]*\}/g,' ')
+.replace(/\([^)]*\)/g,' ')
+.replace(/\$\d+/g,' ')
+.replace(/\d+\.(\.\.)?/g,' ')
+.replace(/\s+/g,' ')
+.trim();
+const moves=clean.split(' ').filter(x=>
+x && !['1-0','0-1','1/2-1/2','*'].includes(x)
+);
+document.getElementById('moves').textContent=
+moves.length ? moves.join('  ·  ') : 'Не удалось найти ходы. Проверь PGN.';
+document.getElementById('result').style.display='block';
+}
+</script>
+</body>
+</html>
