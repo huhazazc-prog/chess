@@ -1,86 +1,188 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101512">
 <title>Chessly — Chess Analyzer</title>
 <style>
+:root{--bg:#101512;--panel:#19221c;--line:#344238;--mint:#a6e3b2;--muted:#9ba79e;--red:#ff7777;--yellow:#f3cc75}
 *{box-sizing:border-box}
-body{margin:0;background:#101512;color:#f1f5f2;font-family:Arial,sans-serif}
-header{padding:22px 18px;border-bottom:1px solid #29342d;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:27px;font-weight:800;color:#a6e3b2}
-.logo span{color:white}
-.tag{color:#a6e3b2;font-size:12px;border:1px solid #385440;padding:7px 10px;border-radius:20px}
-main{max-width:760px;margin:35px auto;padding:0 17px}
-h1{font-size:35px;margin-bottom:10px}
-h1 span{color:#a6e3b2}
-.sub{color:#9ba79e;line-height:1.6}
-.panel{background:#19221c;border:1px solid #344238;border-radius:17px;padding:20px;margin-top:25px}
-h2{font-size:19px;margin-top:0}
+body{margin:0;background:var(--bg);color:#f1f5f2;font-family:Arial,sans-serif}
+header{padding:20px max(18px,calc((100vw - 900px)/2));border-bottom:1px solid #29342d;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:27px;font-weight:800;color:var(--mint)}.logo span{color:white}
+.tag{color:var(--mint);font-size:12px;border:1px solid #385440;padding:7px 10px;border-radius:20px}
+main{max-width:900px;margin:34px auto;padding:0 17px}
+h1{font-size:clamp(32px,7vw,48px);margin:0 0 10px;line-height:1.12}
+h1 span{color:var(--mint)}.sub{color:var(--muted);line-height:1.6}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:20px;margin-top:24px}
+h2{font-size:20px;margin:0 0 12px}
 textarea{width:100%;height:155px;background:#101712;color:white;border:1px solid #46564a;border-radius:10px;padding:13px;font-size:14px;resize:vertical}
-button,.upload{display:inline-block;background:#a6e3b2;color:#102015;border:0;border-radius:10px;padding:13px 18px;font-weight:bold;font-size:15px;margin-top:13px;cursor:pointer}
+button,.upload,select{display:inline-block;background:var(--mint);color:#102015;border:0;border-radius:10px;padding:13px 17px;font-weight:bold;font-size:15px;margin-top:12px;cursor:pointer}
 .upload{background:#29382d;color:#d9f4df;border:1px solid #506554;margin-right:7px}
 input[type=file]{display:none}
+button:disabled{opacity:.55;cursor:wait}
+select{background:#101712;color:#eaf3ec;border:1px solid #46564a;font-weight:normal}
+.note{font-size:12px;color:#8e9b91;margin-top:15px;line-height:1.55}
+#status{margin-top:16px;color:var(--mint);font-size:14px;line-height:1.5}
+.progress{height:8px;background:#303b33;border-radius:20px;overflow:hidden;margin-top:10px;display:none}
+#bar{height:100%;width:0;background:var(--mint);transition:width .2s}
 #result{display:none}
-.moves{line-height:2;color:#dce8df;overflow-wrap:anywhere}
-.note{font-size:12px;color:#8e9b91;margin-top:18px;line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+.stat{background:#101712;border:1px solid #344238;border-radius:12px;padding:13px}
+.stat b{display:block;font-size:23px;color:var(--mint)}.stat small{color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #344238}
+th{color:var(--muted);font-weight:600}
+.good{color:var(--mint)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+.pill{display:inline-block;border:1px solid #46564a;border-radius:20px;padding:4px 8px;font-size:12px}
 footer{text-align:center;color:#718076;padding:35px;font-size:12px}
+@media(max-width:520px){.panel{padding:16px}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:10px 7px}.stat b{font-size:19px}.stat small{font-size:11px}}
 </style>
 </head>
 <body>
-<header>
-<div class="logo">♟ Chess<span>ly</span></div>
-<div class="tag">CHESS ANALYZER</div>
-</header>
+<header><div class="logo">♟ Chess<span>ly</span></div><div class="tag">CHESS ANALYZER</div></header>
 <main>
 <h1>Understand <span>Every Move.</span></h1>
-<p class="sub">Разбирай свои партии, находи ошибки и становись сильнее с каждым ходом.</p>
-
+<p class="sub">Разбирай завершённые партии, находи ошибки и учись на каждом ходе.</p>
 <section class="panel">
 <h2>♟ Анализ партии</h2>
-<p class="sub">Загрузи PGN-файл завершённой партии или вставь её текст.</p>
-<label class="upload" for="file">📁 Загрузить PGN</label>
-<input id="file" type="file" accept=".pgn,.txt">
-<textarea id="pgn" placeholder='Вставь сюда PGN партии...
-
-Например:
-1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'></textarea>
-<button onclick="analyze()">Показать ходы →</button>
-<p class="note">Chessly пока показывает запись партии. Движок Stockfish и оценка качества ходов будут добавлены следующим этапом.</p>
+<p class="sub">Загрузи PGN-файл или вставь запись партии целиком.</p>
+<label class="upload" for="file">📁 Загрузить PGN</label><input id="file" type="file" accept=".pgn,.txt">
+<textarea id="pgn" placeholder='Вставь сюда PGN партии...&#10;&#10;Например:&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'></textarea>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+<label for="depth" class="sub" style="font-size:14px">Глубина:</label>
+<select id="depth"><option value="8">8 — быстрее</option><option value="10" selected>10 — баланс</option><option value="12">12 — дольше</option></select>
+<button id="go" onclick="startAnalysis()">Анализировать партию →</button>
+</div>
+<div id="status" role="status"></div><div class="progress" id="progress"><div id="bar"></div></div>
+<p class="note">Анализ выполняется на твоём устройстве. Первая загрузка шахматного движка может занять время. Используй анализ только для завершённых партий и тренировок.</p>
 </section>
-
 <section class="panel" id="result">
-<h2>📋 Ходы партии</h2>
-<div id="moves" class="moves"></div>
+<h2>📊 Результат анализа</h2>
+<div class="stats">
+<div class="stat"><b id="mistakes">0</b><small>Ошибки и зевки</small></div>
+<div class="stat"><b id="avg">0</b><small>Средняя потеря, cp</small></div>
+<div class="stat"><b id="count">0</b><small>Ходов проверено</small></div>
+</div>
+<div class="tablewrap"><table><thead><tr><th>№</th><th>Сторона</th><th>Ход</th><th>Лучше было</th><th>Потеря</th><th>Оценка</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Потеря в centipawn (cp) — изменение оценки позиции после хода относительно оценки до него. Это компьютерная оценка, а не абсолютная мера качества игры.</p>
 </section>
 </main>
 <footer>CHESSLY © 2026 · PLAY SMARTER</footer>
-<script>
-const file=document.getElementById('file');
-file.addEventListener('change',async()=>{
-if(file.files[0]){
-document.getElementById('pgn').value=await file.files[0].text();
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+
+const fileInput=document.getElementById('file');
+const pgnBox=document.getElementById('pgn');
+const statusEl=document.getElementById('status');
+const progressEl=document.getElementById('progress');
+const bar=document.getElementById('bar');
+const goButton=document.getElementById('go');
+fileInput.addEventListener('change',async()=>{if(fileInput.files[0])pgnBox.value=await fileInput.files[0].text();});
+
+const ENGINE_BASE='https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/';
+let engine=null, engineReady=null, currentSearch=null;
+function setStatus(s){statusEl.textContent=s;}
+function loadEngine(){
+ if(engineReady)return engineReady;
+ engineReady=new Promise((resolve,reject)=>{
+  const workerCode=`self.Module={locateFile:(p)=>'${ENGINE_BASE}'+p};importScripts('${ENGINE_BASE}stockfish-19-lite-single.js');`;
+  const blob=new Blob([workerCode],{type:'text/javascript'});
+  const blobUrl=URL.createObjectURL(blob);
+  try{engine=new Worker(blobUrl);}catch(e){reject(e);return;}
+  engine.onmessage=(event)=>{
+   const line=String(event.data);
+   if(line==='uciok'){engine.postMessage('isready');}
+   else if(line==='readyok'){resolve(engine);}
+   if(currentSearch){
+    const cp=line.match(/score cp (-?\d+)/);
+    const mate=line.match(/score mate (-?\d+)/);
+    if(cp)currentSearch.score=Number(cp[1]);
+    if(mate)currentSearch.score=Number(mate[1])>0?10000-Number(mate[1])*10:-10000-Number(mate[1])*10;
+    if(line.startsWith('bestmove')){
+      const done=currentSearch;currentSearch=null;done.resolve({best:line.split(/\s+/)[1],score:done.score??0});
+    }
+   }
+  };
+  engine.onerror=(e)=>{if(currentSearch){currentSearch.reject(e);currentSearch=null;}reject(e);};
+  engine.postMessage('uci');
+  setTimeout(()=>{if(engineReady){}},30000);
+ });
+ return engineReady;
 }
-});
-function analyze(){
-const p=document.getElementById('pgn').value.trim();
-if(!p){alert('Сначала вставь PGN или загрузи файл');return;}
-const clean=p
-.replace(/\[.*?\]\s*/g,'')
-.replace(/\{[^}]*\}/g,' ')
-.replace(/\([^)]*\)/g,' ')
-.replace(/\$\d+/g,' ')
-.replace(/\d+\.(\.\.)?/g,' ')
-.replace(/\s+/g,' ')
-.trim();
-const moves=clean.split(' ').filter(x=>
-x && !['1-0','0-1','1/2-1/2','*'].includes(x)
-);
-document.getElementById('moves').textContent=
-moves.length ? moves.join('  ·  ') : 'Не удалось найти ходы. Проверь PGN.';
-document.getElementById('result').style.display='block';
+function evaluate(fen,depth){
+ return new Promise((resolve,reject)=>{
+  if(currentSearch){reject(new Error('Engine busy'));return;}
+  currentSearch={resolve,reject,score:null};
+  engine.postMessage('position fen '+fen);
+  engine.postMessage('go depth '+depth);
+ });
 }
+function whiteScore(score,fen){return fen.split(' ')[1]==='w'?score:-score;}
+function sanForBest(fen,uci){
+ if(!uci||uci==='(none)'||uci.length<4)return '—';
+ try{
+  const c=new Chess(fen);
+  const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});
+  return m?m.san:uci;
+ }catch{return uci;}
+}
+function verdict(loss){
+ if(loss<=20)return ['Лучший / точный','good'];
+ if(loss<=50)return ['Хороший','good'];
+ if(loss<=100)return ['Неточность','warn'];
+ if(loss<=200)return ['Ошибка','bad'];
+ return ['Зевок','bad'];
+}
+async function startAnalysis(){
+ const pgn=pgnBox.value.trim();
+ if(!pgn){alert('Сначала вставь PGN или загрузи файл.');return;}
+ goButton.disabled=true;document.getElementById('result').style.display='none';
+ progressEl.style.display='block';bar.style.width='0%';
+ try{
+  setStatus('Читаю PGN...');
+  const game=new Chess();
+  game.loadPgn(pgn);
+  const moves=game.history({verbose:true});
+  if(!moves.length)throw new Error('В PGN не найдены ходы. Проверь содержимое файла.');
+  const replay=new Chess();
+  const positions=[replay.fen()];
+  for(const m of moves){replay.move(m);positions.push(replay.fen());}
+  const depth=Number(document.getElementById('depth').value);
+  setStatus('Загружаю Stockfish 19… При первой загрузке подожди немного.');
+  await loadEngine();
+  const evaluations=[];
+  for(let i=0;i<positions.length;i++){
+   setStatus(`Анализ позиции ${i+1} из ${positions.length} · глубина ${depth}`);
+   const result=await evaluate(positions[i],depth);
+   evaluations.push({score:whiteScore(result.score,positions[i]),best:sanForBest(positions[i],result.best)});
+   bar.style.width=Math.round((i+1)/positions.length*100)+'%';
+  }
+  const tbody=document.getElementById('rows');tbody.innerHTML='';
+  let mistakes=0,totalLoss=0;
+  moves.forEach((m,i)=>{
+   const sign=m.color==='w'?1:-1;
+   let loss=Math.max(0,Math.round((evaluations[i].score-evaluations[i+1].score)*sign));
+   if(loss>100)mistakes++;
+   totalLoss+=loss;
+   const [label,cls]=verdict(loss);
+   const tr=document.createElement('tr');
+   const vals=[String(Math.floor(i/2)+1)+(m.color==='w'?'.':'…'),m.color==='w'?'Белые':'Чёрные',m.san,evaluations[i].best,loss+' cp',label];
+   vals.forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===5)td.className=cls;if(j===4&&loss>100)td.className='bad';tr.appendChild(td);});
+   tbody.appendChild(tr);
+  });
+  document.getElementById('mistakes').textContent=mistakes;
+  document.getElementById('avg').textContent=Math.round(totalLoss/moves.length);
+  document.getElementById('count').textContent=moves.length;
+  document.getElementById('result').style.display='block';
+  setStatus('Готово! Проанализировано '+moves.length+' ходов.');
+ }catch(err){
+  console.error(err);setStatus('Не получилось: '+(err.message||'ошибка загрузки движка или PGN. Попробуй обновить страницу.'));
+ }finally{goButton.disabled=false;}
+}
+window.startAnalysis=startAnalysis;
 </script>
 </body>
 </html>
