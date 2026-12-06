@@ -24,7 +24,7 @@ input[type=file]{display:none}
 button:disabled{opacity:.55;cursor:wait}
 select{background:#101712;color:#eaf3ec;border:1px solid #46564a;font-weight:normal}
 .note{font-size:12px;color:#8e9b91;margin-top:15px;line-height:1.55}
-#status{margin-top:16px;color:var(--mint);font-size:14px;line-height:1.5}
+#status{margin-top:16px;color:var(--mint);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .progress{height:8px;background:#303b33;border-radius:20px;overflow:hidden;margin-top:10px;display:none}
 #bar{height:100%;width:0;background:var(--mint);transition:width .2s}
 #result{display:none}
@@ -36,7 +36,6 @@ table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
 th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #344238}
 th{color:var(--muted);font-weight:600}
 .good{color:var(--mint)}.warn{color:var(--yellow)}.bad{color:var(--red)}
-.pill{display:inline-block;border:1px solid #46564a;border-radius:20px;padding:4px 8px;font-size:12px}
 footer{text-align:center;color:#718076;padding:35px;font-size:12px}
 @media(max-width:520px){.panel{padding:16px}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:10px 7px}.stat b{font-size:19px}.stat small{font-size:11px}}
 </style>
@@ -57,7 +56,7 @@ footer{text-align:center;color:#718076;padding:35px;font-size:12px}
 <button id="go" onclick="startAnalysis()">Анализировать партию →</button>
 </div>
 <div id="status" role="status"></div><div class="progress" id="progress"><div id="bar"></div></div>
-<p class="note">Анализ выполняется на твоём устройстве. Первая загрузка шахматного движка может занять время. Используй анализ только для завершённых партий и тренировок.</p>
+<p class="note">Анализ выполняется на твоём устройстве. При первом запуске движок скачает файлы примерно на 1,8 МБ. Используй анализ для завершённых партий и тренировок.</p>
 </section>
 <section class="panel" id="result">
 <h2>📊 Результат анализа</h2>
@@ -66,13 +65,13 @@ footer{text-align:center;color:#718076;padding:35px;font-size:12px}
 <div class="stat"><b id="avg">0</b><small>Средняя потеря, cp</small></div>
 <div class="stat"><b id="count">0</b><small>Ходов проверено</small></div>
 </div>
-<div class="tablewrap"><table><thead><tr><th>№</th><th>Сторона</th><th>Ход</th><th>Лучше было</th><th>Потеря</th><th>Оценка</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">Потеря в centipawn (cp) — изменение оценки позиции после хода относительно оценки до него. Это компьютерная оценка, а не абсолютная мера качества игры.</p>
+<div class="tablewrap"><table><thead><tr><th>№</th><th>Сторона</th><th>Твой ход</th><th>Лучший ход</th><th>Потеря</th><th>Оценка</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Потеря в centipawn (cp) — приблизительное изменение оценки позиции относительно хода движка. Пороги оценки ориентировочные, а не официальная метрика точности.</p>
 </section>
 </main>
 <footer>CHESSLY © 2026 · PLAY SMARTER</footer>
 <script type="module">
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+import { Chess } from 'https://unpkg.com/chess.js@1.4.0/dist/esm/chess.js';
 
 const fileInput=document.getElementById('file');
 const pgnBox=document.getElementById('pgn');
@@ -82,45 +81,76 @@ const bar=document.getElementById('bar');
 const goButton=document.getElementById('go');
 fileInput.addEventListener('change',async()=>{if(fileInput.files[0])pgnBox.value=await fileInput.files[0].text();});
 
-const ENGINE_BASE='https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/';
+const ENGINE_FILE='stockfish-19-lite-single.js';
+const ENGINE_BASES=[
+ 'https://unpkg.com/stockfish@19.0.1/bin/',
+ 'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/',
+ 'https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/'
+];
 let engine=null, engineReady=null, currentSearch=null;
+
 function setStatus(s){statusEl.textContent=s;}
 function loadEngine(){
  if(engineReady)return engineReady;
  engineReady=new Promise((resolve,reject)=>{
-  const workerCode=`self.Module={locateFile:(p)=>'${ENGINE_BASE}'+p};importScripts('${ENGINE_BASE}stockfish-19-lite-single.js');`;
-  const blob=new Blob([workerCode],{type:'text/javascript'});
-  const blobUrl=URL.createObjectURL(blob);
-  try{engine=new Worker(blobUrl);}catch(e){reject(e);return;}
+  const urls=ENGINE_BASES.map(base=>base+ENGINE_FILE);
+  const workerCode=`
+   const engineUrls=${JSON.stringify(urls)};
+   let loaded=false;
+   for (const url of engineUrls) {
+     try {
+       const base=url.slice(0,url.lastIndexOf('/')+1);
+       self.Module={locateFile:(path)=>base+path};
+       importScripts(url);
+       loaded=true;
+       break;
+     } catch(e) {}
+   }
+   if(!loaded) self.postMessage('CHESSLY_ENGINE_LOAD_ERROR');
+  `;
+  const blobUrl=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
+  try{engine=new Worker(blobUrl);}catch(e){URL.revokeObjectURL(blobUrl);reject(e);return;}
+  let settled=false;
+  const timeout=setTimeout(()=>{
+   if(!settled){settled=true;reject(new Error('Не удалось загрузить Stockfish. Проверь интернет или попробуй позже.'));}
+  },45000);
   engine.onmessage=(event)=>{
    const line=String(event.data);
-   if(line==='uciok'){engine.postMessage('isready');}
-   else if(line==='readyok'){resolve(engine);}
+   if(line==='CHESSLY_ENGINE_LOAD_ERROR'){
+    if(!settled){settled=true;clearTimeout(timeout);reject(new Error('Не удалось скачать Stockfish ни с одного CDN.'));}
+    return;
+   }
+   if(line==='uciok')engine.postMessage('isready');
+   else if(line==='readyok'&&!settled){settled=true;clearTimeout(timeout);resolve(engine);}
    if(currentSearch){
     const cp=line.match(/score cp (-?\d+)/);
     const mate=line.match(/score mate (-?\d+)/);
     if(cp)currentSearch.score=Number(cp[1]);
-    if(mate)currentSearch.score=Number(mate[1])>0?10000-Number(mate[1])*10:-10000-Number(mate[1])*10;
+    if(mate){const m=Number(mate[1]);currentSearch.score=m>0?10000-m*10:-10000-m*10;}
     if(line.startsWith('bestmove')){
-      const done=currentSearch;currentSearch=null;done.resolve({best:line.split(/\s+/)[1],score:done.score??0});
+      const done=currentSearch;currentSearch=null;
+      done.resolve({best:line.split(/\s+/)[1],score:done.score??0});
     }
    }
   };
-  engine.onerror=(e)=>{if(currentSearch){currentSearch.reject(e);currentSearch=null;}reject(e);};
+  engine.onerror=()=>{
+   const err=new Error('Браузер заблокировал загрузку движка. Попробуй другой интернет или браузер.');
+   if(!settled){settled=true;clearTimeout(timeout);reject(err);}
+   if(currentSearch){currentSearch.reject(err);currentSearch=null;}
+  };
   engine.postMessage('uci');
-  setTimeout(()=>{if(engineReady){}},30000);
  });
  return engineReady;
 }
 function evaluate(fen,depth){
  return new Promise((resolve,reject)=>{
-  if(currentSearch){reject(new Error('Engine busy'));return;}
+  if(currentSearch){reject(new Error('Движок ещё занят'));return;}
   currentSearch={resolve,reject,score:null};
   engine.postMessage('position fen '+fen);
   engine.postMessage('go depth '+depth);
  });
 }
-function whiteScore(score,fen){return fen.split(' ')[1]==='w'?score:-score;}
+function scoreForWhite(score,fen){return fen.split(' ')[1]==='w'?score:-score;}
 function sanForBest(fen,uci){
  if(!uci||uci==='(none)'||uci.length<4)return '—';
  try{
@@ -130,7 +160,7 @@ function sanForBest(fen,uci){
  }catch{return uci;}
 }
 function verdict(loss){
- if(loss<=20)return ['Лучший / точный','good'];
+ if(loss<=20)return ['Точный','good'];
  if(loss<=50)return ['Хороший','good'];
  if(loss<=100)return ['Неточность','warn'];
  if(loss<=200)return ['Ошибка','bad'];
@@ -157,14 +187,14 @@ async function startAnalysis(){
   for(let i=0;i<positions.length;i++){
    setStatus(`Анализ позиции ${i+1} из ${positions.length} · глубина ${depth}`);
    const result=await evaluate(positions[i],depth);
-   evaluations.push({score:whiteScore(result.score,positions[i]),best:sanForBest(positions[i],result.best)});
+   evaluations.push({score:scoreForWhite(result.score,positions[i]),best:sanForBest(positions[i],result.best)});
    bar.style.width=Math.round((i+1)/positions.length*100)+'%';
   }
   const tbody=document.getElementById('rows');tbody.innerHTML='';
   let mistakes=0,totalLoss=0;
   moves.forEach((m,i)=>{
    const sign=m.color==='w'?1:-1;
-   let loss=Math.max(0,Math.round((evaluations[i].score-evaluations[i+1].score)*sign));
+   const loss=Math.max(0,Math.round((evaluations[i].score-evaluations[i+1].score)*sign));
    if(loss>100)mistakes++;
    totalLoss+=loss;
    const [label,cls]=verdict(loss);
